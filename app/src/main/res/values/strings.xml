@@ -193,8 +193,12 @@
     <string name="settings_ai_api_key">API key</string>
     <string name="settings_modal_base_url">Base URL</string>
     <string name="settings_modal_model">Model</string>
+    <string name="settings_modal_credentials_valid">Modal URL and API key verified</string>
+    <string name="settings_modal_credentials_invalid">Modal verification failed</string>
+    <string name="settings_modal_credentials_testing">Testing Modal URL and API key…</string>
+    <string name="settings_modal_validation_error">Could not verify the Modal URL and API key.</string>
     <string name="settings_openai_api_key_hint">sk-…</string>
-    <string name="settings_openai_key_valid">key accepted</string>
+    <string name="settings_openai_key_valid">OpenAI key accepted</string>
     <string name="settings_openai_key_invalid">OpenAI key failed</string>
     <string name="settings_openai_key_testing">Testing OpenAI key…</string>
     <string name="chart_key_label">Chart key</string>

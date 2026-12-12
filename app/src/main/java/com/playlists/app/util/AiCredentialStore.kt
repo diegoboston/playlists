@@ -21,6 +21,7 @@ object AiCredentialStore {
     private const val KEY_MODAL_URL = "modal_base_url"
     private const val KEY_MODAL_API_KEY = "modal_api_key"
     private const val KEY_MODAL_MODEL = "modal_model"
+    private const val KEY_MODAL_VALIDATED = "modal_credentials_validated"
 
     private fun prefs(context: Context) = EncryptedSharedPreferences.create(
         context.applicationContext,
@@ -63,8 +64,8 @@ object AiCredentialStore {
             .apply()
     }
 
-    fun isOpenAiKeyValidated(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_OPENAI_VALIDATED, true)
+    fun isOpenAiKeyValidated(context: Context, allowLegacy: Boolean = false): Boolean =
+        prefs(context).getBoolean(KEY_OPENAI_VALIDATED, allowLegacy)
 
     fun setOpenAiKeyValidated(context: Context, validated: Boolean) {
         prefs(context).edit().putBoolean(KEY_OPENAI_VALIDATED, validated).apply()
@@ -74,14 +75,27 @@ object AiCredentialStore {
         prefs(context).getString(KEY_MODAL_URL, "").orEmpty()
 
     fun setModalBaseUrl(context: Context, value: String) {
-        prefs(context).edit().putString(KEY_MODAL_URL, value.trim()).apply()
+        val p = prefs(context)
+        val url = value.trim()
+        if (url == p.getString(KEY_MODAL_URL, "")) return
+        p.edit().putString(KEY_MODAL_URL, url).remove(KEY_MODAL_VALIDATED).apply()
     }
 
     fun getModalApiKey(context: Context): String =
         prefs(context).getString(KEY_MODAL_API_KEY, "").orEmpty()
 
     fun setModalApiKey(context: Context, value: String) {
-        prefs(context).edit().putString(KEY_MODAL_API_KEY, value.trim()).apply()
+        val p = prefs(context)
+        val key = value.trim()
+        if (key == p.getString(KEY_MODAL_API_KEY, "")) return
+        p.edit().putString(KEY_MODAL_API_KEY, key).remove(KEY_MODAL_VALIDATED).apply()
+    }
+
+    fun areModalCredentialsValidated(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_MODAL_VALIDATED, false)
+
+    fun setModalCredentialsValidated(context: Context, validated: Boolean) {
+        prefs(context).edit().putBoolean(KEY_MODAL_VALIDATED, validated).apply()
     }
 
     fun getModalModel(context: Context): String =
@@ -103,7 +117,7 @@ object AiCredentialStore {
     fun isReady(context: Context): Boolean =
         when (selectedProvider(context)) {
             AiProvider.Off -> false
-            AiProvider.OpenAI -> getOpenAiApiKey(context) != null && isOpenAiKeyValidated(context)
+            AiProvider.OpenAI -> getOpenAiApiKey(context) != null && isOpenAiKeyValidated(context, allowLegacy = true)
             AiProvider.Modal -> modalApiBase(getModalBaseUrl(context)) != null && getModalApiKey(context).isNotBlank()
         }
 

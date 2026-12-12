@@ -67,7 +67,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.playlists.app.R
-import com.playlists.app.ai.OpenAiClient
 import com.playlists.app.remote.TunnelRedirectClient
 import com.playlists.app.ui.AppUpdateUiState
 import com.playlists.app.ui.PlaylistsViewModel
@@ -378,25 +377,27 @@ private fun AiProviderSettings() {
     var openAiKeyVisible by remember { mutableStateOf(false) }
     var openAiStatus by remember { mutableStateOf<FieldValidationStatus>(FieldValidationStatus.Unknown) }
     var modalUrl by remember { mutableStateOf(AiCredentialStore.getModalBaseUrl(context)) }
+    var modalUrlFocused by remember { mutableStateOf(false) }
     var modalKey by remember { mutableStateOf(AiCredentialStore.getModalApiKey(context)) }
     var modalKeyVisible by remember { mutableStateOf(false) }
+    var modalStatus by remember { mutableStateOf<FieldValidationStatus>(FieldValidationStatus.Unknown) }
+    val modalValidationError = stringResource(R.string.settings_modal_validation_error)
     var modalModel by remember {
         mutableStateOf(AiCredentialStore.getModalModel(context).ifBlank { AiCredentialStore.DEFAULT_MODAL_MODEL })
     }
 
     LaunchedEffect(provider, openAiKey) {
-        openAiStatus = FieldValidationStatus.Unknown
-        if (provider != AiProvider.OpenAI || openAiKey.isBlank()) return@LaunchedEffect
         val key = openAiKey.trim()
+        val validated = key.isNotEmpty() && AiCredentialStore.isOpenAiKeyValidated(context)
+        openAiStatus = if (validated) FieldValidationStatus.Valid else FieldValidationStatus.Unknown
+        if (provider != AiProvider.OpenAI || key.isEmpty()) return@LaunchedEffect
+
         delay(400)
-        if (AiCredentialStore.selectedProvider(context) != AiProvider.OpenAI) return@LaunchedEffect
-        openAiStatus = FieldValidationStatus.Testing
+        if (provider != AiProvider.OpenAI || openAiKey.trim() != key) return@LaunchedEffect
+        val client = AiCredentialStore.activeClient(context) ?: return@LaunchedEffect
+        if (!validated) openAiStatus = FieldValidationStatus.Testing
         val status = withContext(Dispatchers.IO) {
-            runCatching {
-                OpenAiClient(key, isSelected = {
-                    AiCredentialStore.selectedProvider(context) == AiProvider.OpenAI
-                }).validateApiKey()
-            }.fold(
+            runCatching { client.validateApiKey() }.fold(
                 onSuccess = { FieldValidationStatus.Valid },
                 onFailure = { FieldValidationStatus.Invalid(it.message ?: "Failed") },
             )
@@ -404,6 +405,33 @@ private fun AiProviderSettings() {
         if (provider == AiProvider.OpenAI && openAiKey.trim() == key) {
             openAiStatus = status
             AiCredentialStore.setOpenAiKeyValidated(context, status is FieldValidationStatus.Valid)
+        }
+    }
+
+    LaunchedEffect(provider, modalUrl, modalKey, modalUrlFocused) {
+        val url = modalUrl.trim()
+        val key = modalKey.trim()
+        val validated = AiCredentialStore.areModalCredentialsValidated(context)
+        modalStatus = if (validated) FieldValidationStatus.Valid else FieldValidationStatus.Unknown
+        if (provider != AiProvider.Modal || modalUrlFocused || key.isEmpty() ||
+            AiCredentialStore.modalApiBase(url) == null
+        ) return@LaunchedEffect
+
+        delay(400)
+        if (provider != AiProvider.Modal || modalUrlFocused || modalUrl.trim() != url || modalKey.trim() != key) {
+            return@LaunchedEffect
+        }
+        val client = AiCredentialStore.activeClient(context) ?: return@LaunchedEffect
+        if (!validated) modalStatus = FieldValidationStatus.Testing
+        val status = withContext(Dispatchers.IO) {
+            runCatching { client.validateApiKey() }.fold(
+                onSuccess = { FieldValidationStatus.Valid },
+                onFailure = { FieldValidationStatus.Invalid(modalValidationError) },
+            )
+        }
+        if (provider == AiProvider.Modal && modalUrl.trim() == url && modalKey.trim() == key) {
+            modalStatus = status
+            AiCredentialStore.setModalCredentialsValidated(context, status is FieldValidationStatus.Valid)
         }
     }
 
@@ -447,12 +475,13 @@ private fun AiProviderSettings() {
             modalUrl = it
             AiCredentialStore.setModalBaseUrl(context, it)
         },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { modalUrlFocused = it.isFocused },
         singleLine = true,
         label = { Text(stringResource(R.string.settings_modal_base_url)) },
         placeholder = { Text("https://…/v1") },
         isError = modalUrl.isNotBlank() && AiCredentialStore.modalApiBase(modalUrl) == null,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
     )
     OutlinedTextField(
         value = modalKey,
@@ -468,12 +497,13 @@ private fun AiProviderSettings() {
             SensitiveFieldTrailing(
                 visible = modalKeyVisible,
                 onToggleVisibility = { modalKeyVisible = !modalKeyVisible },
-                status = FieldValidationStatus.Unknown,
-                validContentDescription = "",
-                invalidContentDescription = "",
+                status = modalStatus,
+                validContentDescription = stringResource(R.string.settings_modal_credentials_valid),
+                invalidContentDescription = stringResource(R.string.settings_modal_credentials_invalid),
             )
         },
     )
+    SecretFieldStatusMessage(modalStatus, stringResource(R.string.settings_modal_credentials_testing))
     OutlinedTextField(
         value = modalModel,
         onValueChange = {

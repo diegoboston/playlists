@@ -264,6 +264,23 @@ class OpenAiClientTest {
     }
 
     @Test
+    fun validateModalCredentialsChecksConfiguredModelsEndpoint() {
+        server.enqueue(MockResponse().setBody("""{"data":[{"id":"model-alias"}]}"""))
+        val client = OpenAiClient(
+            apiKey = "modal-token",
+            apiBase = server.url("/custom/v1").toString(),
+            providerName = "Modal",
+        )
+
+        client.validateApiKey()
+
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/custom/v1/models", request.path)
+        assertEquals("Bearer modal-token", request.getHeader("Authorization"))
+    }
+
+    @Test
     fun modalChatUsesConfiguredEndpointTokenAndModel() {
         val message = JSONObject().put("content", """{"title":"Amazing Grace"}""")
         server.enqueue(MockResponse().setBody("""{"choices":[{"message":$message}]}"""))

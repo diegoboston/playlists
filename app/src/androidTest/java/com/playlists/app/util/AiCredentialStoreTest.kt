@@ -79,6 +79,38 @@ class AiCredentialStoreTest {
         }
     }
 
+    @Test
+    fun verificationPersistsForBothProvidersAndModalEditsClearOnlyItsCheck() {
+        try {
+            AiCredentialStore.setOpenAiApiKey(context, "sk-test")
+            AiCredentialStore.setOpenAiKeyValidated(context, true)
+            AiCredentialStore.setModalBaseUrl(context, "https://example.invalid/v1")
+            AiCredentialStore.setModalApiKey(context, "modal-test")
+            assertFalse(AiCredentialStore.areModalCredentialsValidated(context))
+
+            AiCredentialStore.setProviderEnabled(context, AiProvider.Modal, true)
+            AiCredentialStore.setModalCredentialsValidated(context, true)
+            AiCredentialStore.setProviderEnabled(context, AiProvider.OpenAI, true)
+            assertEquals(AiProvider.OpenAI, AiCredentialStore.selectedProvider(context))
+            assertTrue(AiCredentialStore.isOpenAiKeyValidated(context))
+            assertTrue(AiCredentialStore.areModalCredentialsValidated(context))
+
+            AiCredentialStore.setModalBaseUrl(context, "https://other.example.invalid/v1")
+            assertFalse(AiCredentialStore.areModalCredentialsValidated(context))
+            assertTrue(AiCredentialStore.isOpenAiKeyValidated(context))
+
+            AiCredentialStore.setModalCredentialsValidated(context, true)
+            AiCredentialStore.setModalApiKey(context, "different-modal-test")
+            assertFalse(AiCredentialStore.areModalCredentialsValidated(context))
+            assertTrue(AiCredentialStore.isOpenAiKeyValidated(context))
+        } finally {
+            AiCredentialStore.setProviderEnabled(context, AiProvider.Off, true)
+            AiCredentialStore.setOpenAiApiKey(context, "")
+            AiCredentialStore.setModalApiKey(context, "")
+            AiCredentialStore.setModalBaseUrl(context, "")
+        }
+    }
+
     private fun assertAiOff(remote: RemoteChartSearch) {
         assertEquals(AiProvider.Off, AiCredentialStore.selectedProvider(context))
         assertNull(AiCredentialStore.activeClient(context))

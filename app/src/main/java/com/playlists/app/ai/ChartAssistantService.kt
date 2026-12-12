@@ -204,10 +204,11 @@ class OpenAiClient(
         return choice?.optJSONObject("message")?.optString("content")?.trim()?.takeIf { it.isNotEmpty() }
     }
 
-    /** Lightweight auth check — GET /v1/models (limit 1). */
+    /** Verify credentials with GET /v1/models. */
     fun validateApiKey() {
+        val modelsUrl = if (providerName == "OpenAI") "$apiBase/models?limit=1" else "$apiBase/models"
         val request = Request.Builder()
-            .url("$apiBase/models?limit=1")
+            .url(modelsUrl)
             .header("Authorization", "Bearer $apiKey")
             .get()
             .build()
