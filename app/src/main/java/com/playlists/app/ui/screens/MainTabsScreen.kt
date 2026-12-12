@@ -49,7 +49,7 @@ import com.playlists.app.remote.RemotePlayMode
 import com.playlists.app.ui.PlaylistsViewModel
 import com.playlists.app.ui.components.MainOverflowMenu
 import com.playlists.app.ui.components.PianoDialog
-import com.playlists.app.ui.rememberOpenAiKeyReady
+import com.playlists.app.ui.rememberActiveAiProvider
 import com.playlists.app.util.AppPrefs
 import com.playlists.app.util.CaptureImageContract
 import com.playlists.app.util.CaptureImageStore
@@ -83,7 +83,7 @@ fun MainTabsScreen(
     var showRemoteDebug by remember { mutableStateOf(false) }
     var showPiano by remember { mutableStateOf(false) }
     var readingScanTitle by remember { mutableStateOf(false) }
-    val chartSearchReady = rememberOpenAiKeyReady()
+    val chartSearchReady = rememberActiveAiProvider() != null
     val latestChartSearchReady by rememberUpdatedState(chartSearchReady)
     val canTakePhoto = remember(context) { CaptureImageStore.hasCameraApp(context) }
 

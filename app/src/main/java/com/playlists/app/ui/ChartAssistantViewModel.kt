@@ -11,7 +11,6 @@ import com.playlists.app.ai.ChartAssistantService
 import com.playlists.app.ai.ChartDraft
 import com.playlists.app.ai.ChartIntent
 import com.playlists.app.ai.ChartSearchMode
-import com.playlists.app.ai.OpenAiClient
 import com.playlists.app.ai.OpenAiException
 import com.playlists.app.ai.PlaylistNameResolver
 import com.playlists.app.ai.AiJsonHelper
@@ -21,6 +20,7 @@ import com.playlists.app.data.Playlist
 import com.playlists.app.data.Song
 import com.playlists.app.find.SearchResult
 import com.playlists.app.util.AiCredentialStore
+import com.playlists.app.util.AiProvider
 import com.playlists.app.util.AudioRecorder
 import com.playlists.app.render.ChartPdfRenderer
 import com.playlists.app.render.ChartPdfLayout
@@ -99,6 +99,7 @@ class ChartAssistantViewModel(
 
     fun startRecording(searchMode: ChartSearchMode) {
         if (_uiState.value is ChartAssistantUiState.Recording) return
+        if (AiCredentialStore.selectedProvider(getApplication()) != AiProvider.OpenAI) return
         pendingSearchMode = searchMode
         runCatching { audioRecorder.start() }
             .onSuccess { _uiState.value = ChartAssistantUiState.Recording }
@@ -158,13 +159,12 @@ class ChartAssistantViewModel(
             try {
                 val preview = withContext(Dispatchers.IO) {
                     val context = getApplication<Application>()
-                    val apiKey = AiCredentialStore.getOpenAiApiKey(context)
-                        ?: throw ChartAssistantException("Add OpenAI API key in Settings")
+                    val client = AiCredentialStore.activeClient(context) { message ->
+                        _diagnostics.value = _diagnostics.value + message
+                    } ?: throw ChartAssistantException(AiCredentialStore.SETUP_MESSAGE)
                     val playlist = playlistId?.let { playlistRepo.getById(it) }
                     if (playlistId != null && playlist == null) throw ChartAssistantException("Playlist not found")
-                    val draft = OpenAiClient(apiKey, diagnostic = { message ->
-                        _diagnostics.value = _diagnostics.value + message
-                    }).extractPastedText(text, searchMode)
+                    val draft = client.extractPastedText(text, searchMode)
                         ?: throw ChartAssistantException("Could not extract a song from the pasted text")
                     val size = ChartPdfRenderer.resolvedBodyTextSize(draft)
                     val resolved = draft.copy(bodyTextSize = size)
@@ -403,15 +403,14 @@ class ChartAssistantViewModel(
 
     private suspend fun processAudio(audioFile: File, searchMode: ChartSearchMode) {
         val context = getApplication<Application>()
-        val apiKey = AiCredentialStore.getOpenAiApiKey(context)
-        if (apiKey == null) {
-            _uiState.value = ChartAssistantUiState.Error("Add OpenAI API key in Settings")
+        val client = AiCredentialStore.activeClient(context)
+        if (client == null || AiCredentialStore.selectedProvider(context) != AiProvider.OpenAI) {
+            _uiState.value = ChartAssistantUiState.Error("Voice search requires OpenAI")
             audioFile.delete()
             return
         }
         runCatching {
             withContext(Dispatchers.IO) {
-                val client = OpenAiClient(apiKey)
                 val playlists = playlistRepo.getAll()
                 val transcript = client.transcribeAudio(audioFile)
                 if (transcript.isBlank()) {
@@ -446,6 +445,10 @@ class ChartAssistantViewModel(
     }
 
     private fun searchForIntent(intent: ChartIntent, playlist: Playlist?, offset: Int = 0) {
+        if (!AiCredentialStore.isReady(getApplication())) {
+            _uiState.value = ChartAssistantUiState.Error(AiCredentialStore.SETUP_MESSAGE)
+            return
+        }
         _uiState.value = ChartAssistantUiState.Processing
         launchWork {
             val results = runCatching {
@@ -472,14 +475,14 @@ class ChartAssistantViewModel(
         offset: Int,
     ) {
         val context = getApplication<Application>()
-        val apiKey = AiCredentialStore.getOpenAiApiKey(context)
+        val client = AiCredentialStore.activeClient(context)
             ?: run {
-                _uiState.value = ChartAssistantUiState.Error("Add OpenAI API key in Settings")
+                _uiState.value = ChartAssistantUiState.Error(AiCredentialStore.SETUP_MESSAGE)
                 return
             }
         runCatching {
             withContext(Dispatchers.IO) {
-                val service = ChartAssistantService(OpenAiClient(apiKey))
+                val service = ChartAssistantService(client)
                 val draft = service.fetchAndExtractChartBatch(results, intent)
                 val previewFile = File(context.cacheDir, "chart-preview-${System.currentTimeMillis()}.pdf")
                 val resolvedSize = ChartPdfRenderer.resolvedBodyTextSize(draft)
@@ -525,14 +528,14 @@ class ChartAssistantViewModel(
         remaining: List<SearchResult>,
     ) {
         val context = getApplication<Application>()
-        val apiKey = AiCredentialStore.getOpenAiApiKey(context)
+        val client = AiCredentialStore.activeClient(context)
             ?: run {
-                _uiState.value = ChartAssistantUiState.Error("Add OpenAI API key in Settings")
+                _uiState.value = ChartAssistantUiState.Error(AiCredentialStore.SETUP_MESSAGE)
                 return
             }
         runCatching {
             withContext(Dispatchers.IO) {
-                val service = ChartAssistantService(OpenAiClient(apiKey))
+                val service = ChartAssistantService(client)
                 val draft = service.fetchAndExtractChart(result, intent)
                 val previewFile = File(context.cacheDir, "chart-preview-${System.currentTimeMillis()}.pdf")
                 val resolvedSize = ChartPdfRenderer.resolvedBodyTextSize(draft)
@@ -601,7 +604,7 @@ class ChartAssistantViewModel(
     }
 
     private fun Throwable.userMessage(): String = when (this) {
-        is OpenAiException -> message ?: "OpenAI error"
+        is OpenAiException -> message ?: "AI request failed"
         is ChartAssistantException -> message ?: "Chart assistant error"
         else -> message ?: "Something went wrong"
     }

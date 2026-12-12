@@ -263,6 +263,39 @@ class OpenAiClientTest {
         }
     }
 
+    @Test
+    fun modalChatUsesConfiguredEndpointTokenAndModel() {
+        val message = JSONObject().put("content", """{"title":"Amazing Grace"}""")
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":$message}]}"""))
+        val client = OpenAiClient(
+            apiKey = "modal-token",
+            apiBase = server.url("/custom/v1").toString(),
+            chatModel = "my-endpoint-alias",
+            providerName = "Modal",
+        )
+
+        assertEquals("Amazing Grace", client.extractTitleFromImage(byteArrayOf(1)))
+        val request = server.takeRequest()
+        assertEquals("/custom/v1/chat/completions", request.path)
+        assertEquals("Bearer modal-token", request.getHeader("Authorization"))
+        assertEquals("my-endpoint-alias", JSONObject(request.body.readUtf8()).getString("model"))
+    }
+
+    @Test
+    fun inactiveClientDoesNotSendRequests() {
+        val client = OpenAiClient(
+            apiKey = "modal-token",
+            apiBase = server.url("/v1").toString(),
+            providerName = "Modal",
+            isSelected = { false },
+        )
+
+        assertThrows(IllegalStateException::class.java) {
+            client.extractTitleFromImage(byteArrayOf(1))
+        }
+        assertEquals(0, server.requestCount)
+    }
+
     private fun clientForServer(log: (String) -> Unit = {}): OpenAiClient {
         val http = OkHttpClient.Builder()
             .addInterceptor { chain ->

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -50,11 +51,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -66,6 +72,7 @@ import com.playlists.app.remote.TunnelRedirectClient
 import com.playlists.app.ui.AppUpdateUiState
 import com.playlists.app.ui.PlaylistsViewModel
 import com.playlists.app.util.AiCredentialStore
+import com.playlists.app.util.AiProvider
 import com.playlists.app.util.AppIcon
 import com.playlists.app.util.AppIconManager
 import com.playlists.app.util.AppPrefs
@@ -104,11 +111,6 @@ fun SettingsScreen(
     }
     var writeSecretVisible by remember { mutableStateOf(false) }
     var writeSecretStatus by remember { mutableStateOf<FieldValidationStatus>(FieldValidationStatus.Unknown) }
-    var openAiKeyText by remember {
-        mutableStateOf(AiCredentialStore.getOpenAiApiKey(context).orEmpty())
-    }
-    var openAiKeyVisible by remember { mutableStateOf(false) }
-    var openAiKeyStatus by remember { mutableStateOf<FieldValidationStatus>(FieldValidationStatus.Unknown) }
     var librarySizeLabel by remember { mutableStateOf<String?>(null) }
     var selectedAppIcon by remember { mutableStateOf(AppIconManager.getSelected(context)) }
     var adjustPageEnabled by remember { mutableStateOf(AppPrefs.isAdjustPageEnabled(context)) }
@@ -124,33 +126,6 @@ fun SettingsScreen(
     LaunchedEffect(codeText) {
         if (AppPrefs.isValidRemoteCode(codeText)) {
             AppPrefs.setRemoteCode(context, codeText.toInt())
-        }
-    }
-
-    LaunchedEffect(openAiKeyText) {
-        val key = openAiKeyText.trim()
-        delay(400)
-        if (openAiKeyText.trim() != key) return@LaunchedEffect
-        AiCredentialStore.setOpenAiApiKey(context, key)
-        if (key.isEmpty()) {
-            openAiKeyStatus = FieldValidationStatus.Unknown
-            AiCredentialStore.setOpenAiKeyValidated(context, false)
-            return@LaunchedEffect
-        }
-        openAiKeyStatus = FieldValidationStatus.Testing
-        val status = withContext(Dispatchers.IO) {
-            runCatching { OpenAiClient(key).validateApiKey() }
-                .fold(
-                    onSuccess = { FieldValidationStatus.Valid },
-                    onFailure = { FieldValidationStatus.Invalid(it.message ?: "Failed") },
-                )
-        }
-        if (openAiKeyText.trim() == key) {
-            openAiKeyStatus = status
-            AiCredentialStore.setOpenAiKeyValidated(
-                context,
-                status is FieldValidationStatus.Valid,
-            )
         }
     }
 
@@ -304,11 +279,6 @@ fun SettingsScreen(
                 writeSecretVisible = writeSecretVisible,
                 onToggleWriteSecretVisible = { writeSecretVisible = !writeSecretVisible },
                 writeSecretStatus = writeSecretStatus,
-                openAiKeyText = openAiKeyText,
-                onOpenAiKeyChange = { openAiKeyText = it },
-                openAiKeyVisible = openAiKeyVisible,
-                onToggleOpenAiKeyVisible = { openAiKeyVisible = !openAiKeyVisible },
-                openAiKeyStatus = openAiKeyStatus,
             )
             SettingsStatusCard(
                 versionName = versionName,
@@ -333,11 +303,6 @@ private fun SettingsAdvancedPanel(
     writeSecretVisible: Boolean,
     onToggleWriteSecretVisible: () -> Unit,
     writeSecretStatus: FieldValidationStatus,
-    openAiKeyText: String,
-    onOpenAiKeyChange: (String) -> Unit,
-    openAiKeyVisible: Boolean,
-    onToggleOpenAiKeyVisible: () -> Unit,
-    openAiKeyStatus: FieldValidationStatus,
 ) {
     Row(
         modifier = Modifier
@@ -399,37 +364,149 @@ private fun SettingsAdvancedPanel(
                 },
             )
             SecretFieldStatusMessage(writeSecretStatus)
-            Text(
-                text = stringResource(R.string.settings_openai_api_key),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
-            )
-            OutlinedTextField(
-                value = openAiKeyText,
-                onValueChange = onOpenAiKeyChange,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                visualTransformation = if (openAiKeyVisible) {
-                    VisualTransformation.None
-                } else {
-                    PasswordVisualTransformation()
-                },
-                placeholder = { Text(stringResource(R.string.settings_openai_api_key_hint)) },
-                trailingIcon = {
-                    SensitiveFieldTrailing(
-                        visible = openAiKeyVisible,
-                        onToggleVisibility = onToggleOpenAiKeyVisible,
-                        status = openAiKeyStatus,
-                        validContentDescription = stringResource(R.string.settings_openai_key_valid),
-                        invalidContentDescription = stringResource(R.string.settings_openai_key_invalid),
-                    )
-                },
-            )
-            SecretFieldStatusMessage(
-                status = openAiKeyStatus,
-                testingMessage = stringResource(R.string.settings_openai_key_testing),
+            AiProviderSettings()
+        }
+    }
+}
+
+@Composable
+private fun AiProviderSettings() {
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    var provider by remember { mutableStateOf(AiCredentialStore.selectedProvider(context)) }
+    var openAiKey by remember { mutableStateOf(AiCredentialStore.getOpenAiApiKey(context).orEmpty()) }
+    var openAiKeyVisible by remember { mutableStateOf(false) }
+    var openAiStatus by remember { mutableStateOf<FieldValidationStatus>(FieldValidationStatus.Unknown) }
+    var modalUrl by remember { mutableStateOf(AiCredentialStore.getModalBaseUrl(context)) }
+    var modalKey by remember { mutableStateOf(AiCredentialStore.getModalApiKey(context)) }
+    var modalKeyVisible by remember { mutableStateOf(false) }
+    var modalModel by remember {
+        mutableStateOf(AiCredentialStore.getModalModel(context).ifBlank { AiCredentialStore.DEFAULT_MODAL_MODEL })
+    }
+
+    LaunchedEffect(provider, openAiKey) {
+        openAiStatus = FieldValidationStatus.Unknown
+        if (provider != AiProvider.OpenAI || openAiKey.isBlank()) return@LaunchedEffect
+        val key = openAiKey.trim()
+        delay(400)
+        if (AiCredentialStore.selectedProvider(context) != AiProvider.OpenAI) return@LaunchedEffect
+        openAiStatus = FieldValidationStatus.Testing
+        val status = withContext(Dispatchers.IO) {
+            runCatching {
+                OpenAiClient(key, isSelected = {
+                    AiCredentialStore.selectedProvider(context) == AiProvider.OpenAI
+                }).validateApiKey()
+            }.fold(
+                onSuccess = { FieldValidationStatus.Valid },
+                onFailure = { FieldValidationStatus.Invalid(it.message ?: "Failed") },
             )
         }
+        if (provider == AiProvider.OpenAI && openAiKey.trim() == key) {
+            openAiStatus = status
+            AiCredentialStore.setOpenAiKeyValidated(context, status is FieldValidationStatus.Valid)
+        }
+    }
+
+    Text(
+        text = stringResource(R.string.settings_ai_assistant),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 24.dp),
+    )
+    AiProviderSwitch(stringResource(R.string.settings_openai), provider == AiProvider.OpenAI) {
+        provider = AiCredentialStore.setProviderEnabled(context, AiProvider.OpenAI, it)
+    }
+    OutlinedTextField(
+        value = openAiKey,
+        onValueChange = {
+            openAiKey = it
+            AiCredentialStore.setOpenAiApiKey(context, it)
+        },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        label = { Text(stringResource(R.string.settings_ai_api_key)) },
+        placeholder = { Text(stringResource(R.string.settings_openai_api_key_hint)) },
+        visualTransformation = if (openAiKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            SensitiveFieldTrailing(
+                visible = openAiKeyVisible,
+                onToggleVisibility = { openAiKeyVisible = !openAiKeyVisible },
+                status = openAiStatus,
+                validContentDescription = stringResource(R.string.settings_openai_key_valid),
+                invalidContentDescription = stringResource(R.string.settings_openai_key_invalid),
+            )
+        },
+    )
+    SecretFieldStatusMessage(openAiStatus, stringResource(R.string.settings_openai_key_testing))
+
+    AiProviderSwitch(stringResource(R.string.settings_modal), provider == AiProvider.Modal) {
+        provider = AiCredentialStore.setProviderEnabled(context, AiProvider.Modal, it)
+    }
+    OutlinedTextField(
+        value = modalUrl,
+        onValueChange = {
+            modalUrl = it
+            AiCredentialStore.setModalBaseUrl(context, it)
+        },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        label = { Text(stringResource(R.string.settings_modal_base_url)) },
+        placeholder = { Text("https://…/v1") },
+        isError = modalUrl.isNotBlank() && AiCredentialStore.modalApiBase(modalUrl) == null,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+    )
+    OutlinedTextField(
+        value = modalKey,
+        onValueChange = {
+            modalKey = it
+            AiCredentialStore.setModalApiKey(context, it)
+        },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        singleLine = true,
+        label = { Text(stringResource(R.string.settings_ai_api_key)) },
+        visualTransformation = if (modalKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            SensitiveFieldTrailing(
+                visible = modalKeyVisible,
+                onToggleVisibility = { modalKeyVisible = !modalKeyVisible },
+                status = FieldValidationStatus.Unknown,
+                validContentDescription = "",
+                invalidContentDescription = "",
+            )
+        },
+    )
+    OutlinedTextField(
+        value = modalModel,
+        onValueChange = {
+            modalModel = it
+            AiCredentialStore.setModalModel(context, it)
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .onFocusChanged {
+                if (!it.isFocused && modalModel.isBlank()) {
+                    modalModel = AiCredentialStore.DEFAULT_MODAL_MODEL
+                }
+            },
+        singleLine = true,
+        label = { Text(stringResource(R.string.settings_modal_model)) },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+    )
+}
+
+@Composable
+private fun AiProviderSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.semantics { contentDescription = label },
+        )
     }
 }
 

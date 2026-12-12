@@ -7,6 +7,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -22,8 +23,13 @@ class OpenAiClient(
     private val apiKey: String,
     private val httpClient: OkHttpClient = defaultClient(),
     private val diagnostic: (String) -> Unit = {},
+    private val apiBase: String = "https://api.openai.com/v1",
+    private val chatModel: String = "gpt-4o-mini",
+    private val providerName: String = "OpenAI",
+    private val isSelected: () -> Boolean = { true },
 ) {
     fun transcribeAudio(audioFile: File): String {
+        check(providerName == "OpenAI") { "Voice search requires OpenAI" }
         val body = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
             .addFormDataPart("model", "whisper-1")
@@ -34,7 +40,7 @@ class OpenAiClient(
             )
             .build()
         val request = Request.Builder()
-            .url("$API_BASE/audio/transcriptions")
+            .url("$apiBase/audio/transcriptions")
             .header("Authorization", "Bearer $apiKey")
             .post(body)
             .build()
@@ -167,7 +173,7 @@ class OpenAiClient(
         responseFormat: JSONObject? = null,
     ): String? {
         val payload = JSONObject()
-            .put("model", CHAT_MODEL)
+            .put("model", chatModel)
             .put(
                 "messages",
                 JSONArray()
@@ -182,7 +188,7 @@ class OpenAiClient(
         if (maxTokens != null) payload.put("max_tokens", maxTokens)
         if (temperature != null) payload.put("temperature", temperature)
         val request = Request.Builder()
-            .url("$API_BASE/chat/completions")
+            .url("$apiBase/chat/completions")
             .header("Authorization", "Bearer $apiKey")
             .header("Content-Type", "application/json")
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
@@ -191,7 +197,7 @@ class OpenAiClient(
         val choice = json.optJSONArray("choices")?.optJSONObject(0)
         val finishReason = choice?.optString("finish_reason").orEmpty()
         val usage = json.optJSONObject("usage")
-        diagnostic("Model: $CHAT_MODEL; finish_reason=${finishReason.ifBlank { "missing" }}; tokens: prompt=${usage?.optInt("prompt_tokens") ?: "unknown"}, completion=${usage?.optInt("completion_tokens") ?: "unknown"}.")
+        diagnostic("Model: $chatModel; finish_reason=${finishReason.ifBlank { "missing" }}; tokens: prompt=${usage?.optInt("prompt_tokens") ?: "unknown"}, completion=${usage?.optInt("completion_tokens") ?: "unknown"}.")
         if (requireComplete && finishReason != "stop") {
             throw OpenAiException("Incomplete model response (finish_reason=${finishReason.ifBlank { "missing" }}). Nothing was imported; try again.")
         }
@@ -201,21 +207,21 @@ class OpenAiClient(
     /** Lightweight auth check — GET /v1/models (limit 1). */
     fun validateApiKey() {
         val request = Request.Builder()
-            .url("$API_BASE/models?limit=1")
+            .url("$apiBase/models?limit=1")
             .header("Authorization", "Bearer $apiKey")
             .get()
             .build()
         val json = getJson(request)
         if (json.optJSONArray("data") == null) {
-            throw OpenAiException("OpenAI did not confirm API key")
+            throw OpenAiException("$providerName did not confirm API key")
         }
     }
 
     private fun getJson(request: Request): JSONObject {
-        httpClient.newCall(request).execute().use { response ->
+        execute(request).use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw openAiHttpError(response.code, body)
+                throw httpError(response.code, body)
             }
             return if (body.isBlank()) JSONObject() else JSONObject(body)
         }
@@ -223,28 +229,30 @@ class OpenAiClient(
 
     private fun postJson(request: Request): JSONObject {
         val started = System.nanoTime()
-        httpClient.newCall(request).execute().use { response ->
-            diagnostic("OpenAI HTTP ${response.code}; elapsed ${(System.nanoTime() - started) / 1_000_000} ms; request_id=${response.header("x-request-id") ?: "unavailable"}.")
+        execute(request).use { response ->
+            diagnostic("$providerName HTTP ${response.code}; elapsed ${(System.nanoTime() - started) / 1_000_000} ms; request_id=${response.header("x-request-id") ?: "unavailable"}.")
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw openAiHttpError(response.code, body)
+                throw httpError(response.code, body)
             }
             return JSONObject(body)
         }
     }
 
-    private fun openAiHttpError(code: Int, body: String): OpenAiException {
+    private fun execute(request: Request): Response {
+        check(isSelected()) { "AI provider changed in Settings. Try again." }
+        return httpClient.newCall(request).execute()
+    }
+
+    private fun httpError(code: Int, body: String): OpenAiException {
         val detail = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }
             .getOrNull()
             ?.takeIf { it.isNotEmpty() }
             ?: body.take(200)
-        return OpenAiException("OpenAI HTTP $code: $detail")
+        return OpenAiException("$providerName HTTP $code: $detail")
     }
 
     companion object {
-        private const val API_BASE = "https://api.openai.com/v1"
-        private const val CHAT_MODEL = "gpt-4o-mini"
-
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(120, TimeUnit.SECONDS)

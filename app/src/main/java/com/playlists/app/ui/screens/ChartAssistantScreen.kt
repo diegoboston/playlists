@@ -79,7 +79,8 @@ import com.playlists.app.ui.ChartAssistantUiState
 import com.playlists.app.ui.ChartAssistantViewModel
 import com.playlists.app.ui.ChartAssistantViewModelFactory
 import com.playlists.app.ui.PlaylistsViewModel
-import com.playlists.app.ui.rememberOpenAiKeyReady
+import com.playlists.app.ui.rememberActiveAiProvider
+import com.playlists.app.util.AiProvider
 import com.playlists.app.render.AccidentalSpelling
 import com.playlists.app.ui.components.ChartKeyPreviewContent
 
@@ -99,7 +100,7 @@ fun ChartAssistantScreen(
     val diagnostics by viewModel.diagnostics.collectAsStateWithLifecycle()
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     val pendingChartImport by playlistsViewModel.pendingChartImport.collectAsStateWithLifecycle()
-    val openAiKeyReady = rememberOpenAiKeyReady()
+    val provider = rememberActiveAiProvider()
     var searchMode by rememberSaveable { mutableStateOf(ChartSearchMode.ChordsAndLyrics.name) }
     val selectedMode = remember(searchMode) {
         runCatching { ChartSearchMode.valueOf(searchMode) }.getOrDefault(ChartSearchMode.ChordsAndLyrics)
@@ -180,7 +181,7 @@ fun ChartAssistantScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (!openAiKeyReady) {
+                if (provider == null) {
                     Text(
                         text = stringResource(R.string.chart_assistant_no_api_key),
                         color = MaterialTheme.colorScheme.error,
@@ -189,7 +190,8 @@ fun ChartAssistantScreen(
                 when (current) {
                     is ChartAssistantUiState.Idle,
                     is ChartAssistantUiState.Recording,
-                    -> IdleSearchContent(
+                    -> if (provider != null) IdleSearchContent(
+                        voiceSearchAvailable = provider == AiProvider.OpenAI,
                         isRecording = current is ChartAssistantUiState.Recording,
                         searchMode = selectedMode,
                         onSearchModeChange = { searchMode = it.name },
@@ -232,6 +234,7 @@ fun ChartAssistantScreen(
 
 @Composable
 private fun IdleSearchContent(
+    voiceSearchAvailable: Boolean,
     isRecording: Boolean,
     searchMode: ChartSearchMode,
     onSearchModeChange: (ChartSearchMode) -> Unit,
@@ -248,7 +251,7 @@ private fun IdleSearchContent(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (!pasteMode) HoldToRecordMic(
+        if (!pasteMode && voiceSearchAvailable) HoldToRecordMic(
             isRecording = isRecording,
             onPressMic = onPressMic,
             onReleaseMic = onReleaseMic,

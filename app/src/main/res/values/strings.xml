@@ -187,7 +187,12 @@
     <string name="storage_access_message">Stage Manager keeps your songs, playlists, and settings in Music/StageManager so they survive app reinstall. Grant “All files access” to continue.</string>
     <string name="storage_access_open_settings">Open settings</string>
     <string name="cancel">Cancel</string>
-    <string name="settings_openai_api_key">OpenAI API Key for AI assistant</string>
+    <string name="settings_ai_assistant">AI assistant</string>
+    <string name="settings_openai">OpenAI</string>
+    <string name="settings_modal">Modal</string>
+    <string name="settings_ai_api_key">API key</string>
+    <string name="settings_modal_base_url">Base URL</string>
+    <string name="settings_modal_model">Model</string>
     <string name="settings_openai_api_key_hint">sk-…</string>
     <string name="settings_openai_key_valid">key accepted</string>
     <string name="settings_openai_key_invalid">OpenAI key failed</string>
@@ -220,7 +225,7 @@
     <string name="chart_assistant_is_correct">Is this correct?</string>
     <string name="chart_assistant_yes">Yes</string>
     <string name="chart_assistant_try_next">Try next</string>
-    <string name="chart_assistant_no_api_key">Add your OpenAI API key in Settings first.</string>
+    <string name="chart_assistant_no_api_key">Enable and configure an AI provider in Settings.</string>
     <string name="chart_assistant_try_again">Try again</string>
     <string name="chart_assistant_confirm">Add to playlist</string>
     <string name="chart_assistant_confirm_archive">Add to archive</string>

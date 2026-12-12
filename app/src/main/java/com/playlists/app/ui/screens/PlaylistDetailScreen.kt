@@ -67,7 +67,7 @@ import com.playlists.app.remote.RemotePlayMode
 import com.playlists.app.remote.RemotePlayStartPhase
 import com.playlists.app.remote.RemotePlayStartingDialog
 import com.playlists.app.ui.PlaylistsViewModel
-import com.playlists.app.ui.rememberOpenAiKeyReady
+import com.playlists.app.ui.rememberActiveAiProvider
 import com.playlists.app.ui.NotesText
 import com.playlists.app.ui.SongDisplay
 import com.playlists.app.ui.SongTitleWithKey
@@ -97,7 +97,7 @@ fun PlaylistDetailScreen(
     onFindChart: (Long) -> Unit,
 ) {
     val context = LocalContext.current
-    val chartSearchReady = rememberOpenAiKeyReady()
+    val chartSearchReady = rememberActiveAiProvider() != null
     val scope = rememberCoroutineScope()
     var playlist by remember { mutableStateOf<Playlist?>(null) }
     val loadedEntries by viewModel.observePlaylistSongs(playlistId).collectAsStateWithLifecycle()

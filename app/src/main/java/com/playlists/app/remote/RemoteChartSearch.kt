@@ -6,7 +6,6 @@ import com.playlists.app.ai.ChartAssistantService
 import com.playlists.app.ai.ChartDraft
 import com.playlists.app.ai.ChartIntent
 import com.playlists.app.ai.ChartSearchMode
-import com.playlists.app.ai.OpenAiClient
 import com.playlists.app.data.FileType
 import com.playlists.app.data.Song
 import com.playlists.app.find.SearchResult
@@ -64,7 +63,7 @@ class RemoteChartSearch(
         }
         if (action == "available") return JSONObject().put("available", available())
         if (action == "start") {
-            check(available()) { "Add OpenAI API key in the app Settings" }
+            check(available()) { AiCredentialStore.SETUP_MESSAGE }
             check(sessions.values.count { it.state != "saved" } < 8) { "Too many searches. Cancel a search or try again later." }
             val mode = when (body.optString("mode", "chords")) {
                 "chords" -> ChartSearchMode.ChordsAndLyrics
@@ -204,17 +203,15 @@ class RemoteChartSearch(
             return RemoteChartSearch(
                 search = { intent, offset -> WebSearchService.search(intent.searchQuery(), offset = offset) },
                 extract = { results, intent ->
-                    val key = checkNotNull(AiCredentialStore.getOpenAiApiKey(context)) {
-                        "Add OpenAI API key in the app Settings"
-                    }
-                    val draft = ChartAssistantService(OpenAiClient(key)).fetchAndExtractChartBatch(results, intent)
+                    val client = checkNotNull(AiCredentialStore.activeClient(context)) { AiCredentialStore.SETUP_MESSAGE }
+                    val draft = ChartAssistantService(client).fetchAndExtractChartBatch(results, intent)
                     draft.copy(bodyTextSize = ChartPdfRenderer.resolvedBodyTextSize(draft))
                 },
                 extractText = { text, mode, log ->
-                    val key = checkNotNull(AiCredentialStore.getOpenAiApiKey(context)) {
-                        "Add OpenAI API key in the app Settings"
+                    val client = checkNotNull(AiCredentialStore.activeClient(context, diagnostic = log)) {
+                        AiCredentialStore.SETUP_MESSAGE
                     }
-                    val draft = OpenAiClient(key, diagnostic = log).extractPastedText(text, mode)
+                    val draft = client.extractPastedText(text, mode)
                         ?: error("Could not extract a song from the pasted text")
                     draft.copy(bodyTextSize = ChartPdfRenderer.resolvedBodyTextSize(draft))
                 },
@@ -242,7 +239,7 @@ class RemoteChartSearch(
                         throw error
                     }
                 },
-                available = { AiCredentialStore.getOpenAiApiKey(context) != null },
+                available = { AiCredentialStore.isReady(context) },
                 playlistExists = { app.playlistRepository.getById(it) != null },
             )
         }

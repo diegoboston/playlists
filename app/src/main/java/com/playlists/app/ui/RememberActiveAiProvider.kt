@@ -11,16 +11,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.playlists.app.util.AiCredentialStore
+import com.playlists.app.util.AiProvider
 
-/** Re-reads [AiCredentialStore.isOpenAiKeyReady] on resume (e.g. after Settings). */
+/** Refreshes the configured provider when returning from Settings. */
 @Composable
-fun rememberOpenAiKeyReady(): Boolean {
+fun rememberActiveAiProvider(): AiProvider? {
     val context = LocalContext.current
-    var ready by remember { mutableStateOf(AiCredentialStore.isOpenAiKeyReady(context)) }
+    fun readyProvider() = AiCredentialStore.selectedProvider(context)
+        .takeIf { AiCredentialStore.isReady(context) }
+    var provider by remember { mutableStateOf(readyProvider()) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         fun refresh() {
-            ready = AiCredentialStore.isOpenAiKeyReady(context)
+            provider = readyProvider()
         }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -33,5 +36,5 @@ fun rememberOpenAiKeyReady(): Boolean {
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
-    return ready
+    return provider
 }

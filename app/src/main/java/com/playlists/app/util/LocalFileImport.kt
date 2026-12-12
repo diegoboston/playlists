@@ -2,7 +2,6 @@ package com.playlists.app.util
 
 import android.content.Context
 import android.net.Uri
-import com.playlists.app.ai.OpenAiClient
 import com.playlists.app.data.FileType
 import com.playlists.app.render.ImagePagesPdf
 import java.io.File
@@ -88,15 +87,15 @@ object LocalFileImport {
     }
 
     private fun finishWithOcr(context: Context, pending: PendingImport): ScanImportOutcome {
-        if (!AiCredentialStore.isOpenAiKeyReady(context)) {
+        if (!AiCredentialStore.isReady(context)) {
             return ScanImportOutcome(pending = pending)
         }
-        val apiKey = AiCredentialStore.getOpenAiApiKey(context)
+        val client = AiCredentialStore.activeClient(context)
             ?: return ScanImportOutcome(pending = pending)
         val ocr = runCatching {
             val jpeg = ImportImagePrep.jpegBytesForOcr(pending.file)
                 ?: error("Could not encode image for OCR")
-            OpenAiClient(apiKey).extractTitleFromImage(jpeg)
+            client.extractTitleFromImage(jpeg)
         }
         return ScanImportOutcome(
             pending = pending.copy(suggestedTitle = ocr.getOrNull().orEmpty()),
