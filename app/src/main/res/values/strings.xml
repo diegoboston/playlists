@@ -51,6 +51,12 @@
     <string name="placeholder_song">Placeholder — sheet music not yet added</string>
     <string name="playlist_actions">Playlist actions</string>
     <string name="rename_playlist">Rename playlist</string>
+    <string name="playlist_song_actions">Actions for %1$s</string>
+    <string name="replace_playlist_song">Replace with…</string>
+    <string name="delete">Delete</string>
+    <string name="playlist_song_color">Color</string>
+    <string name="playlist_song_replace_unavailable">The song is no longer available to replace.</string>
+    <string name="no_replacement_songs">No other songs found.</string>
     <string name="playlist_color">Playlist color</string>
     <string name="playlist_color_title">Choose a color</string>
     <string name="duplicate">Duplicate</string>

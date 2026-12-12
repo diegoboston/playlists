@@ -20,6 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +53,7 @@ import com.playlists.app.ui.SongTitleWithKey
 import com.playlists.app.ui.components.AnnotateHost
 import com.playlists.app.ui.components.EditSongDialog
 import com.playlists.app.util.ChartDraftStore
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -70,18 +72,21 @@ fun SongsScreen(
     var searchQuery by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
-    val displayedSongs = remember(songs, searchQuery) {
-        val query = searchQuery.trim().lowercase()
-        if (query.isEmpty()) {
-            songs
-        } else {
-            songs.filter { song ->
-                song.title.lowercase().contains(query) ||
-                    song.keySignature.lowercase().contains(query) ||
-                    song.notes.lowercase().contains(query)
-            }
+    val query = searchQuery.trim()
+    val titleMatches = remember(songs, query) {
+        if (query.isEmpty()) songs else songs.filter { it.title.contains(query, ignoreCase = true) }
+    }
+    val searchLyrics = query.isNotEmpty() && songs.isNotEmpty() && titleMatches.isEmpty()
+    var lyricMatches by remember(songs, query) { mutableStateOf<List<Song>?>(null) }
+
+    LaunchedEffect(songs, query, searchLyrics) {
+        if (searchLyrics) {
+            delay(250)
+            lyricMatches = viewModel.searchSongText(songs, query)
         }
     }
+
+    val displayedSongs = if (searchLyrics) lyricMatches.orEmpty() else titleMatches
 
     LaunchedEffect(Unit) {
         if (viewModel.refreshSongListSort()) {
@@ -142,6 +147,14 @@ fun SongsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(stringResource(R.string.empty_songs), style = MaterialTheme.typography.bodyLarge)
+            }
+        } else if (searchLyrics && lyricMatches == null) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(32.dp))
             }
         } else if (displayedSongs.isEmpty()) {
             Column(

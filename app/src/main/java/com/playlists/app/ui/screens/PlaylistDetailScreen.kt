@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
@@ -25,6 +26,8 @@ import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -110,6 +114,8 @@ fun PlaylistDetailScreen(
     var showColor by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var showAddSong by remember { mutableStateOf(false) }
+    var replacementTarget by remember { mutableStateOf<PlaylistSongWithDetails?>(null) }
+    var songColorTarget by remember { mutableStateOf<PlaylistSongWithDetails?>(null) }
     var orphanDeleteTarget by remember { mutableStateOf<Song?>(null) }
     var remoteError by remember { mutableStateOf<String?>(null) }
     var retryRemoteTcp by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -419,6 +425,8 @@ fun PlaylistDetailScreen(
                     ) {
                         PlaylistSongRow(
                             entry = entry,
+                            onReplace = { replacementTarget = entry },
+                            onColor = { songColorTarget = entry },
                             onRemove = {
                                 viewModel.removeSongFromPlaylist(entry.id) { orphan ->
                                     orphanDeleteTarget = orphan
@@ -544,8 +552,9 @@ fun PlaylistDetailScreen(
     }
 
     if (showAddSong) {
-        AddSongDialog(
+        SongPickerDialog(
             viewModel = viewModel,
+            title = stringResource(R.string.add_song),
             onDismiss = { showAddSong = false },
             onAdd = { songId ->
                 viewModel.addSongToPlaylist(playlistId, songId)
@@ -555,6 +564,32 @@ fun PlaylistDetailScreen(
                 viewModel.addPlaceholderToPlaylist(playlistId, title) {
                     showAddSong = false
                 }
+            },
+        )
+    }
+
+    replacementTarget?.let { entry ->
+        SongPickerDialog(
+            viewModel = viewModel,
+            title = stringResource(R.string.replace_playlist_song),
+            excludedSongId = entry.songId,
+            onDismiss = { replacementTarget = null },
+            onAdd = { replacementId ->
+                replacementTarget = null
+                viewModel.replacePlaylistSong(entry, replacementId) {
+                    Toast.makeText(context, R.string.playlist_song_replace_unavailable, Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
+    }
+
+    songColorTarget?.let { entry ->
+        PlaylistColorDialog(
+            currentColor = entry.colorArgb,
+            onDismiss = { songColorTarget = null },
+            onColorSelected = { color ->
+                songColorTarget = null
+                viewModel.setPlaylistSongColor(entry.id, color)
             },
         )
     }
@@ -598,11 +633,17 @@ fun PlaylistDetailScreen(
 @Composable
 private fun PlaylistSongRow(
     entry: PlaylistSongWithDetails,
+    onReplace: () -> Unit,
+    onColor: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    var showMenu by remember { mutableStateOf(false) }
+    val surfaceColor = MaterialTheme.colorScheme.surfaceVariant
+    val highlight = entry.colorArgb?.let { Color(it).copy(alpha = 0.35f).compositeOver(surfaceColor) }
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = highlight ?: surfaceColor,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -627,40 +668,62 @@ private fun PlaylistSongRow(
                     )
                 }
             }
-            IconButton(
-                onClick = onRemove,
-                modifier = Modifier.size(32.dp),
-            ) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.remove),
-                    modifier = Modifier.size(18.dp),
-                )
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.playlist_song_actions, entry.title),
+                    )
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.replace_playlist_song)) },
+                        onClick = {
+                            showMenu = false
+                            onReplace()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.playlist_song_color)) },
+                        onClick = {
+                            showMenu = false
+                            onColor()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delete)) },
+                        onClick = {
+                            showMenu = false
+                            onRemove()
+                        },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun AddSongDialog(
+private fun SongPickerDialog(
     viewModel: PlaylistsViewModel,
+    title: String,
     onDismiss: () -> Unit,
     onAdd: (Long) -> Unit,
-    onAddPlaceholder: (String) -> Unit,
+    excludedSongId: Long? = null,
+    onAddPlaceholder: ((String) -> Unit)? = null,
 ) {
     var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<com.playlists.app.data.Song>>(emptyList()) }
+    var results by remember { mutableStateOf<List<Song>?>(null) }
 
-    LaunchedEffect(query) {
-        results = viewModel.searchSongs(query)
+    LaunchedEffect(query, excludedSongId) {
+        results = viewModel.searchSongs(query).filter { it.id != excludedSongId }
     }
 
     val trimmedQuery = query.trim()
-    val showPlaceholder = trimmedQuery.isNotEmpty()
 
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_song)) },
+        title = { Text(title) },
         text = {
             Column {
                 androidx.compose.material3.OutlinedTextField(
@@ -676,7 +739,7 @@ private fun AddSongDialog(
                         .padding(top = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (showPlaceholder) {
+                    if (onAddPlaceholder != null && trimmedQuery.isNotEmpty()) {
                         item(key = "placeholder") {
                             Text(
                                 text = stringResource(R.string.add_placeholder, trimmedQuery) +
@@ -689,7 +752,12 @@ private fun AddSongDialog(
                             )
                         }
                     }
-                    items(results, key = { it.id }) { song ->
+                    if (excludedSongId != null && results?.isEmpty() == true) {
+                        item {
+                            Text(stringResource(R.string.no_replacement_songs), modifier = Modifier.padding(8.dp))
+                        }
+                    }
+                    items(results.orEmpty(), key = { it.id }) { song ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -16,6 +16,7 @@ import com.playlists.app.util.PendingChartImport
 import com.playlists.app.util.QuickstartMatcher
 import com.playlists.app.util.ShareImporter
 import com.playlists.app.util.SongStoragePaths
+import com.playlists.app.util.SongTextSearch
 import com.playlists.app.util.SongTitleMigration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap
 class PlaylistsViewModel(app: Application) : AndroidViewModel(app) {
     private val songRepo = PlaylistsApp.from(app).songRepository
     private val playlistRepo = PlaylistsApp.from(app).playlistRepository
+    private val songTextSearch = SongTextSearch()
 
     val songs: StateFlow<List<Song>> = songRepo.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -218,6 +220,15 @@ class PlaylistsViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.Main.immediate) { onAdded() }
     }
 
+    fun replacePlaylistSong(entry: PlaylistSongWithDetails, replacementId: Long, onUnavailable: () -> Unit) =
+        viewModelScope.launch {
+            if (!playlistRepo.replaceSong(entry.id, entry.songId, replacementId)) onUnavailable()
+        }
+
+    fun setPlaylistSongColor(entryId: Long, colorArgb: Int?) = viewModelScope.launch {
+        playlistRepo.setSongColor(entryId, colorArgb)
+    }
+
     fun removeSongFromPlaylist(
         entryId: Long,
         onOrphaned: (Song) -> Unit = {},
@@ -252,6 +263,9 @@ class PlaylistsViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun searchSongs(query: String): List<Song> = withContext(Dispatchers.IO) {
         songRepo.search(query)
     }
+
+    suspend fun searchSongText(songs: List<Song>, query: String): List<Song> =
+        withContext(Dispatchers.IO) { songTextSearch.findMatches(songs, query) }
 
     fun applyQuickstart(playlistId: Long, songIds: List<Long>, onDone: () -> Unit = {}) =
         viewModelScope.launch {

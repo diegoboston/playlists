@@ -19,7 +19,7 @@ interface PlaylistSongDao {
 
     @Query(
         """
-        SELECT ps.id, ps.playlistId, ps.songId, ps.position,
+        SELECT ps.id, ps.playlistId, ps.songId, ps.position, ps.colorArgb,
                s.title, s.keySignature, s.notes, s.filePath, s.fileType
         FROM playlist_songs ps
         INNER JOIN songs s ON s.id = ps.songId
@@ -31,7 +31,7 @@ interface PlaylistSongDao {
 
     @Query(
         """
-        SELECT ps.id, ps.playlistId, ps.songId, ps.position,
+        SELECT ps.id, ps.playlistId, ps.songId, ps.position, ps.colorArgb,
                s.title, s.keySignature, s.notes, s.filePath, s.fileType
         FROM playlist_songs ps
         INNER JOIN songs s ON s.id = ps.songId
@@ -46,6 +46,18 @@ interface PlaylistSongDao {
 
     @Query("SELECT songId FROM playlist_songs WHERE id = :entryId")
     suspend fun getSongId(entryId: Long): Long?
+
+    @Query(
+        """
+        UPDATE playlist_songs SET songId = :replacementId
+        WHERE id = :entryId AND songId = :originalSongId
+          AND EXISTS (SELECT 1 FROM songs WHERE id = :replacementId)
+        """
+    )
+    suspend fun replaceSong(entryId: Long, originalSongId: Long, replacementId: Long): Int
+
+    @Query("UPDATE playlist_songs SET colorArgb = :colorArgb WHERE id = :entryId")
+    suspend fun setSongColor(entryId: Long, colorArgb: Int?)
 
     @Query("DELETE FROM playlist_songs WHERE id = :id")
     suspend fun deleteById(id: Long)

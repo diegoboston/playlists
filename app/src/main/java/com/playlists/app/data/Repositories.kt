@@ -192,6 +192,7 @@ class PlaylistRepository(
                     playlistId = newId,
                     songId = entry.songId,
                     position = entry.position,
+                    colorArgb = entry.colorArgb,
                 )
             )
         }
@@ -216,6 +217,13 @@ class PlaylistRepository(
                 position = next,
             )
         )
+    }
+
+    suspend fun replaceSong(entryId: Long, originalSongId: Long, replacementId: Long): Boolean =
+        playlistSongDao.replaceSong(entryId, originalSongId, replacementId) == 1
+
+    suspend fun setSongColor(entryId: Long, colorArgb: Int?) {
+        playlistSongDao.setSongColor(entryId, colorArgb)
     }
 
     /** Removes the playlist entry. Returns the song id if it is no longer in any playlist. */

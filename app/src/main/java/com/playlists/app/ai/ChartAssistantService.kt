@@ -318,12 +318,14 @@ private fun ChartDraft.withoutChords(): ChartDraft? = copy(
     key = null,
     capo = null,
     sections = sections.mapNotNull { section ->
-        val lines = section.lines
-            .map { BRACKETED_CHORD.replace(it, "").trim() }
-            .filter { it.isNotEmpty() && !isChordOnlyLine(it) }
+        val lines = section.lyricLines()
         section.copy(lines = lines).takeIf { it.lines.isNotEmpty() }
     },
 ).takeIf { it.sections.isNotEmpty() }
+
+internal fun ChartSection.lyricLines(): List<String> =
+    lines.map { BRACKETED_CHORD.replace(it, "").trim() }
+        .filter { it.isNotEmpty() && !isChordOnlyLine(it) }
 
 private fun isChordOnlyLine(line: String): Boolean =
     line.split(Regex("\\s+")).all { CHORD_TOKEN.matches(it) }

@@ -32,6 +32,7 @@ data class PlaylistSong(
     val playlistId: Long,
     val songId: Long,
     val position: Int,
+    val colorArgb: Int? = null,
 )
 
 data class PlaylistSongCount(
@@ -49,4 +50,5 @@ data class PlaylistSongWithDetails(
     val notes: String,
     val filePath: String,
     val fileType: String,
+    val colorArgb: Int? = null,
 )
