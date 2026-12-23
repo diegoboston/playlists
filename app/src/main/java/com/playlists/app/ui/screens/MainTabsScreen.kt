@@ -66,10 +66,7 @@ fun MainTabsScreen(
     var showPiano by remember { mutableStateOf(false) }
     val chartSearchReady = rememberActiveAiProvider() != null
     var twoColumns by rememberSaveable { mutableStateOf(false) }
-    val songActions = rememberSongMenuActions(
-        viewModel, chartSearchReady, twoColumns,
-        onToggleColumns = if (selectedTab == 0) ({ twoColumns = !twoColumns }) else null,
-    )
+    val songActions = rememberSongMenuActions(viewModel, chartSearchReady, onFindChart)
 
     val startupPlaylistId =
         if (remoteRunning) PlayRemoteController.startupPlaylistId() else null
@@ -158,10 +155,10 @@ fun MainTabsScreen(
                 actions = {
                     MainOverflowMenu(
                         songActions = songActions,
-                        showAiSearch = chartSearchReady,
+                        twoColumns = twoColumns,
+                        onToggleColumns = if (selectedTab == 0) ({ twoColumns = !twoColumns }) else null,
                         showWebServer = true,
                         webServerActive = remoteRunning,
-                        onAiSearch = onFindChart,
                         onWebServer = {
                             if (remoteRunning) {
                                 showRemoteDebug = true

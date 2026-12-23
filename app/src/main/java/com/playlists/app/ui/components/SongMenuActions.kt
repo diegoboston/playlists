@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -54,8 +55,7 @@ typealias SongMenuActions = @Composable (dismiss: () -> Unit) -> Unit
 fun rememberSongMenuActions(
     viewModel: PlaylistsViewModel,
     chartSearchReady: Boolean,
-    twoColumns: Boolean,
-    onToggleColumns: (() -> Unit)?,
+    onAiSearch: () -> Unit,
 ): SongMenuActions {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -159,6 +159,16 @@ fun rememberSongMenuActions(
     }
 
     return { dismiss ->
+        if (chartSearchReady) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.menu_ai_song_search)) },
+                leadingIcon = { Icon(Icons.Default.Bolt, contentDescription = null) },
+                onClick = {
+                    dismiss()
+                    onAiSearch()
+                },
+            )
+        }
         if (canTakePhoto) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.menu_import_from_camera)) },
@@ -204,17 +214,15 @@ fun rememberSongMenuActions(
                 importFileLauncher.launch(arrayOf("image/*", "application/pdf"))
             },
         )
-        HorizontalDivider()
-        if (onToggleColumns != null) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.menu_two_columns)) },
-                leadingIcon = { Checkbox(checked = twoColumns, onCheckedChange = null) },
-                onClick = {
-                    dismiss()
-                    onToggleColumns()
-                },
-            )
-            HorizontalDivider()
-        }
     }
+}
+
+@Composable
+fun TwoColumnsMenuItem(checked: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.menu_two_columns)) },
+        leadingIcon = { Checkbox(checked = checked, onCheckedChange = null) },
+        onClick = onClick,
+    )
+    HorizontalDivider()
 }

@@ -3,12 +3,12 @@ package com.playlists.app.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Piano
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -26,10 +26,10 @@ import com.playlists.app.R
 @Composable
 fun MainOverflowMenu(
     songActions: SongMenuActions,
-    showAiSearch: Boolean,
+    twoColumns: Boolean,
+    onToggleColumns: (() -> Unit)?,
     showWebServer: Boolean,
     webServerActive: Boolean,
-    onAiSearch: () -> Unit,
     onWebServer: () -> Unit,
     onPiano: () -> Unit,
     onSettings: () -> Unit,
@@ -58,17 +58,12 @@ fun MainOverflowMenu(
             onDismissRequest = { expanded = false },
         ) {
             songActions { expanded = false }
-            if (showAiSearch) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.menu_ai_song_search)) },
-                    leadingIcon = {
-                        Icon(Icons.Default.Bolt, contentDescription = null)
-                    },
-                    onClick = {
-                        expanded = false
-                        onAiSearch()
-                    },
-                )
+            HorizontalDivider()
+            if (onToggleColumns != null) {
+                TwoColumnsMenuItem(twoColumns) {
+                    expanded = false
+                    onToggleColumns()
+                }
             }
             if (showWebServer) {
                 DropdownMenuItem(

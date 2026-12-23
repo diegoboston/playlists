@@ -3,6 +3,8 @@ package com.playlists.app.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -37,7 +39,8 @@ fun PlaylistActionsMenu(
     modifier: Modifier = Modifier,
     iconTint: Color = Color.Unspecified,
     iconSize: Dp = 24.dp,
-    songActions: SongMenuActions? = null,
+    twoColumns: Boolean = false,
+    onToggleColumns: (() -> Unit)? = null,
     exportEnabled: Boolean = true,
     showPushToServer: Boolean = false,
     pushToServerEnabled: Boolean = true,
@@ -58,7 +61,12 @@ fun PlaylistActionsMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
-            songActions?.invoke { expanded = false }
+            if (onToggleColumns != null) {
+                TwoColumnsMenuItem(twoColumns) {
+                    expanded = false
+                    onToggleColumns()
+                }
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.rename_playlist)) },
                 leadingIcon = {
@@ -123,6 +131,27 @@ fun PlaylistActionsMenu(
                     },
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun PlaylistAddMenu(onAddFromArchive: () -> Unit, songActions: SongMenuActions) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_song))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.add_from_archive)) },
+                leadingIcon = { Icon(Icons.Default.LibraryMusic, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    onAddFromArchive()
+                },
+            )
+            songActions { expanded = false }
         }
     }
 }

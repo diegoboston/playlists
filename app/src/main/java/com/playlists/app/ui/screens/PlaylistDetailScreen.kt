@@ -22,9 +22,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
@@ -81,6 +79,7 @@ import com.playlists.app.ui.NotesText
 import com.playlists.app.ui.SongDisplay
 import com.playlists.app.ui.SongTitleWithKey
 import com.playlists.app.ui.components.PlaylistActionsMenu
+import com.playlists.app.ui.components.PlaylistAddMenu
 import com.playlists.app.ui.components.PlaylistColorDialog
 import com.playlists.app.ui.components.RemotePlayIconButton
 import com.playlists.app.ui.components.TextInputDialog
@@ -108,8 +107,8 @@ fun PlaylistDetailScreen(
     val context = LocalContext.current
     val chartSearchReady = rememberActiveAiProvider() != null
     var twoColumns by rememberSaveable { mutableStateOf(false) }
-    val songActions = rememberSongMenuActions(viewModel, chartSearchReady, twoColumns) {
-        twoColumns = !twoColumns
+    val songActions = rememberSongMenuActions(viewModel, chartSearchReady) {
+        onFindChart(playlistId)
     }
     val scope = rememberCoroutineScope()
     var playlist by remember { mutableStateOf<Playlist?>(null) }
@@ -346,14 +345,10 @@ fun PlaylistDetailScreen(
                             .padding(start = 4.dp, end = 8.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = { showAddSong = true }) {
-                            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_song))
-                        }
-                        if (chartSearchReady) {
-                            IconButton(onClick = { onFindChart(playlistId) }) {
-                                Icon(Icons.Default.Bolt, contentDescription = stringResource(R.string.find_chart))
-                            }
-                        }
+                        PlaylistAddMenu(
+                            onAddFromArchive = { showAddSong = true },
+                            songActions = songActions,
+                        )
                         IconButton(onClick = { onPlay(playlistId) }) {
                             Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.play))
                         }
@@ -368,7 +363,8 @@ fun PlaylistDetailScreen(
                             },
                         )
                         PlaylistActionsMenu(
-                            songActions = songActions,
+                            twoColumns = twoColumns,
+                            onToggleColumns = { twoColumns = !twoColumns },
                             onRename = { showRename = true },
                             onColor = { showColor = true },
                             onDelete = { showDelete = true },
