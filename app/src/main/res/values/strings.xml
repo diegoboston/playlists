@@ -19,6 +19,7 @@
     <string name="save">Save</string>
     <string name="import_song">Import song</string>
     <string name="main_menu">Menu</string>
+    <string name="menu_two_columns">Two columns</string>
     <string name="menu_import_from_camera">Import from camera</string>
     <string name="menu_import_from_gallery">Import from gallery</string>
     <string name="menu_import_from_storage">Import from storage</string>

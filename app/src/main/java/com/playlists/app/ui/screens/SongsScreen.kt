@@ -10,9 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -61,11 +62,12 @@ fun SongsScreen(
     viewModel: PlaylistsViewModel,
     onOpenSong: (Long) -> Unit,
     onNewKey: (Long) -> Unit,
+    twoColumns: Boolean,
 ) {
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val sortState by viewModel.songSortState.collectAsStateWithLifecycle()
     val sortGeneration by viewModel.songSortGeneration.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
+    val listState = rememberLazyGridState()
     var editTarget by remember { mutableStateOf<Song?>(null) }
     var annotateSongId by remember { mutableStateOf<Long?>(null) }
     var deleteTarget by remember { mutableStateOf<SongDeletePrompt?>(null) }
@@ -165,7 +167,9 @@ fun SongsScreen(
                 Text(stringResource(R.string.no_songs_match_search), style = MaterialTheme.typography.bodyLarge)
             }
         } else {
-            LazyColumn(
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(if (twoColumns) 2 else 1),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),

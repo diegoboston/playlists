@@ -246,8 +246,16 @@ fun AppNavigation(
                         viewModel = viewModel,
                         onBack = onBack,
                         onSaved = { songId ->
-                            navController.popBackStack(Routes.MAIN, false)
-                            navController.navigate(Routes.song(songId))
+                            val previous = navController.previousBackStackEntry
+                            val playlistId = previous?.takeIf { it.destination.route == Routes.PLAYLIST }
+                                ?.let { openPlaylistIdFromRoute(it) }
+                            if (playlistId != null) {
+                                viewModel.addSongToPlaylist(playlistId, songId)
+                                navController.popBackStack()
+                            } else {
+                                navController.popBackStack(Routes.MAIN, false)
+                                navController.navigate(Routes.song(songId))
+                            }
                         },
                     )
                 }

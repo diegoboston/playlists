@@ -37,6 +37,7 @@ fun PlaylistActionsMenu(
     modifier: Modifier = Modifier,
     iconTint: Color = Color.Unspecified,
     iconSize: Dp = 24.dp,
+    songActions: SongMenuActions? = null,
     exportEnabled: Boolean = true,
     showPushToServer: Boolean = false,
     pushToServerEnabled: Boolean = true,
@@ -57,6 +58,7 @@ fun PlaylistActionsMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
+            songActions?.invoke { expanded = false }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.rename_playlist)) },
                 leadingIcon = {

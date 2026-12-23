@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -202,10 +203,10 @@ fun PlaylistsScreen(
                     val songCount = songCounts[playlist.id] ?: 0
                     DraggableItem(
                         isDragging = dragState.draggingKey == key,
-                        dragOffset = dragState.currentDragOffset(listState),
+                        dragOffset = Offset(0f, dragState.currentDragOffset(listState)),
                         onTap = { onOpenPlaylist(playlist.id) },
                         onDragStart = { dragState.onDragStart(key, listState) },
-                        onDrag = { delta -> dragState.onDrag(delta, listState, displayedKeys) },
+                        onDrag = { delta -> dragState.onDrag(delta.y, listState, displayedKeys) },
                         onDragEnd = {
                             dragState.finishDrag {
                                 val ids = displayedKeys.mapNotNull { it.removePrefix("p:").toLongOrNull() }

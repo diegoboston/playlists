@@ -12,9 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.playlists.app.ui.components.rememberSongMenuActions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -80,7 +85,7 @@ import com.playlists.app.ui.components.PlaylistColorDialog
 import com.playlists.app.ui.components.RemotePlayIconButton
 import com.playlists.app.ui.components.TextInputDialog
 import com.playlists.app.ui.reorder.DraggableItem
-import com.playlists.app.ui.reorder.ReorderDragState
+import com.playlists.app.ui.reorder.GridReorderDragState
 import com.playlists.app.ui.reorder.syncDisplayedKeys
 import com.playlists.app.util.AppPrefs
 import com.playlists.app.util.PlaylistExportShare
@@ -102,13 +107,17 @@ fun PlaylistDetailScreen(
 ) {
     val context = LocalContext.current
     val chartSearchReady = rememberActiveAiProvider() != null
+    var twoColumns by rememberSaveable { mutableStateOf(false) }
+    val songActions = rememberSongMenuActions(viewModel, chartSearchReady, twoColumns) {
+        twoColumns = !twoColumns
+    }
     val scope = rememberCoroutineScope()
     var playlist by remember { mutableStateOf<Playlist?>(null) }
     val loadedEntries by viewModel.observePlaylistSongs(playlistId).collectAsStateWithLifecycle()
     val entries = loadedEntries.orEmpty()
-    val listState = rememberLazyListState()
+    val listState = rememberLazyGridState()
     val displayedKeys = remember { mutableStateListOf<String>() }
-    val dragState = remember { ReorderDragState() }
+    val dragState = remember { GridReorderDragState() }
     var showRename by remember { mutableStateOf(false) }
     var showDuplicate by remember { mutableStateOf(false) }
     var showColor by remember { mutableStateOf(false) }
@@ -359,6 +368,7 @@ fun PlaylistDetailScreen(
                             },
                         )
                         PlaylistActionsMenu(
+                            songActions = songActions,
                             onRename = { showRename = true },
                             onColor = { showColor = true },
                             onDelete = { showDelete = true },
@@ -397,7 +407,9 @@ fun PlaylistDetailScreen(
                 Text(stringResource(R.string.empty_playlist))
             }
         } else {
-            LazyColumn(
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(if (twoColumns) 2 else 1),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 state = listState,
                 userScrollEnabled = !dragState.isDragging,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),

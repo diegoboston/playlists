@@ -31,11 +31,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Composable
 fun DraggableItem(
     isDragging: Boolean,
-    dragOffset: Float,
+    dragOffset: Offset,
     dragEnabled: Boolean = true,
     onTap: () -> Unit,
     onDragStart: () -> Unit,
-    onDrag: (Float) -> Unit,
+    onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
     modifier: Modifier = Modifier,
@@ -89,7 +89,7 @@ fun DraggableItem(
                             startState.value()
                             try {
                                 val ended = drag(down.id) { change ->
-                                    dragState.value(change.positionChange().y)
+                                    dragState.value(change.positionChange())
                                     change.consume()
                                 }
                                 if (ended) endState.value() else cancelState.value()
@@ -109,7 +109,10 @@ fun DraggableItem(
                 if (isDragging) {
                     Modifier
                         .zIndex(1f)
-                        .graphicsLayer { translationY = dragOffset }
+                        .graphicsLayer {
+                            translationX = dragOffset.x
+                            translationY = dragOffset.y
+                        }
                 } else {
                     Modifier
                 },
