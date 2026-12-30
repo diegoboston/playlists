@@ -51,4 +51,7 @@ data class PlaylistSongWithDetails(
     val filePath: String,
     val fileType: String,
     val colorArgb: Int? = null,
+    val numaProgram1: Int? = null,
+    val numaProgram2: Int? = null,
+    val numaProgram3: Int? = null,
 )

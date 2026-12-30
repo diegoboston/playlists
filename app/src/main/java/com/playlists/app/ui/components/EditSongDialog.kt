@@ -1,5 +1,18 @@
 package com.playlists.app.ui.components
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.playlists.app.util.NumaNames
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,7 +44,7 @@ fun EditSongDialog(
     song: Song,
     hasChartSource: Boolean,
     onDismiss: () -> Unit,
-    onSave: (title: String, key: String, notes: String) -> Unit,
+    onSave: (title: String, key: String, notes: String, programs: List<Int?>) -> Unit,
     onDelete: () -> Unit,
     onNewKey: (() -> Unit)? = null,
     onAnnotate: (() -> Unit)? = null,
@@ -39,13 +52,34 @@ fun EditSongDialog(
     var title by remember(song.id) { mutableStateOf(song.title) }
     var key by remember(song.id) { mutableStateOf(song.keySignature) }
     var notes by remember(song.id) { mutableStateOf(song.notes) }
+    var programs by remember(song.id) {
+        mutableStateOf(listOf(song.numaProgram1, song.numaProgram2, song.numaProgram3).map { it?.toString().orEmpty() })
+    }
+    val valid = programs.all { it.isBlank() || it.toIntOrNull() in 1..99 }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var names by remember(context) { mutableStateOf(NumaNames.load(context)) }
+    var showSnapshot by remember(context) { mutableStateOf(NumaNames.canRestore(context)) }
+    val importBank = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { NumaNames.importBank(context, uri) }
+            }
+            result.onSuccess {
+                names = it
+                showSnapshot = NumaNames.canRestore(context)
+            }
+            val message = if (result.isSuccess) R.string.numa_imported else R.string.numa_invalid
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
     val lyricsOnly = song.isAiLyrics()
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.edit_song)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -68,6 +102,40 @@ fun EditSongDialog(
                     label = { Text(stringResource(R.string.notes_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Text(stringResource(R.string.numa_programs))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    programs.forEachIndexed { index, value ->
+                        OutlinedTextField(
+                            value = value,
+                            onValueChange = { input ->
+                                programs = programs.toMutableList().apply { set(index, input.trim()) }
+                            },
+                            modifier = Modifier.weight(1f),
+                            label = { Text("#${index + 1}") },
+                            isError = value.isNotBlank() && value.toIntOrNull() !in 1..99,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                        )
+                    }
+                }
+                val previews = programs.mapNotNull { value ->
+                    val slot = value.toIntOrNull()?.takeIf { it in 1..99 } ?: return@mapNotNull null
+                    names.getOrNull(slot - 1)?.takeIf { it.isNotBlank() }?.let { "P$slot · $it" }
+                }
+                if (previews.isNotEmpty()) {
+                    Text(stringResource(R.string.numa_exported, previews.joinToString("\n")))
+                }
+                TextButton(onClick = { importBank.launch(arrayOf("*/*")) }) {
+                    Text(stringResource(R.string.numa_import))
+                }
+                if (showSnapshot) {
+                    TextButton(onClick = {
+                        names = NumaNames.useSnapshot(context)
+                        showSnapshot = false
+                    }) {
+                        Text(stringResource(R.string.numa_snapshot))
+                    }
+                }
                 if (hasChartSource && onNewKey != null) {
                     OutlinedButton(
                         onClick = {
@@ -114,8 +182,8 @@ fun EditSongDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(title, key, notes) },
-                enabled = title.trim().isNotEmpty(),
+                onClick = { onSave(title, key, notes, programs.map { it.toIntOrNull() }) },
+                enabled = valid && title.trim().isNotEmpty(),
             ) {
                 Text(stringResource(R.string.save))
             }

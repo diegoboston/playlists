@@ -275,4 +275,13 @@
     <string name="remote_retry_tcp">Retry using TCP</string>
     <string name="remote_retry_tcp_hint">Starts a new tunnel session. Use the new session link; the stable bookmark stays the same.</string>
     <string name="chart_assistant_debug_logs">Debug logs (select to copy)</string>
+    <string name="numa_programs">Numa programs · 1–99 or blank</string>
+    <string name="numa_missing">Connect the Numa or a single USB MIDI interface.</string>
+    <string name="numa_failed">Cannot send. Check the cable and close other MIDI apps.</string>
+    <string name="numa_program">P%1$d</string>
+    <string name="numa_exported">Names from export\n%1$s</string>
+    <string name="numa_import">Import Numa names (.prf)</string>
+    <string name="numa_imported">Updated Numa names for all songs</string>
+    <string name="numa_invalid">Choose a full 99-program Numa Compact 2x v1.00 export. Existing names are unchanged.</string>
+    <string name="numa_snapshot">Use bundled Numa names</string>
 </resources>

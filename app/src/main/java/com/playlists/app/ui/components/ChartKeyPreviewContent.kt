@@ -47,6 +47,7 @@ import java.io.File
 @Composable
 fun ChartKeyPreviewContent(
     title: String,
+    song: com.playlists.app.data.Song? = null,
     chartKeyLabel: String?,
     playKeyLabel: String?,
     lyricsOnly: Boolean = false,
@@ -89,6 +90,7 @@ fun ChartKeyPreviewContent(
     Column(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
+            if (song != null) NumaButtons(song)
             if (!lyricsOnly) Row(
                 modifier = Modifier
                     .fillMaxWidth()

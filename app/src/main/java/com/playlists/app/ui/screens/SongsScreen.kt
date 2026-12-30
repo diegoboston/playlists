@@ -191,8 +191,8 @@ fun SongsScreen(
             song = song,
             hasChartSource = ChartDraftStore.hasChart(song.filePath),
             onDismiss = { editTarget = null },
-            onSave = { title, key, notes ->
-                viewModel.updateSong(song.id, title, key, notes)
+            onSave = { title, key, notes, programs ->
+                viewModel.updateSong(song.id, title, key, notes, programs)
                 editTarget = null
             },
             onDelete = {

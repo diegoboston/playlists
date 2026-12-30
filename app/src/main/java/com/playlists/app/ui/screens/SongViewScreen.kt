@@ -37,6 +37,7 @@ import com.playlists.app.ui.PdfHelper
 import com.playlists.app.ui.components.AnnotateHost
 import com.playlists.app.ui.components.EditSongDialog
 import com.playlists.app.ui.components.PlaybackSongMedia
+import com.playlists.app.ui.components.NumaButtons
 import com.playlists.app.ui.components.PlaybackStage
 import com.playlists.app.util.AppPrefs
 import com.playlists.app.util.ChartDraftStore
@@ -105,10 +106,13 @@ fun SongViewScreen(
             song = loaded,
             hasChartSource = hasChartSource,
             onDismiss = { showEdit = false },
-            onSave = { title, key, notes ->
-                viewModel.updateSong(loaded.id, title, key, notes)
+            onSave = { title, key, notes, programs ->
+                val pending = viewModel.updateSong(loaded.id, title, key, notes, programs)
                 showEdit = false
-                scope.launch { song = viewModel.getSong(songId) }
+                scope.launch {
+                    pending.join()
+                    song = viewModel.getSong(songId)
+                }
             },
             onDelete = {
                 showEdit = false
@@ -169,46 +173,49 @@ fun SongViewScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        SongTitleWithKey(
-                            title = loaded.title,
-                            keySignature = loaded.keySignature,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 2,
-                        )
-                        if (pageCount > 1) {
-                            Text(
-                                text = stringResource(
-                                    R.string.playback_page_indicator,
-                                    pageIndex + 1,
-                                    pageCount,
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Column {
+                TopAppBar(
+                    title = {
+                        Column {
+                            SongTitleWithKey(
+                                title = loaded.title,
+                                keySignature = loaded.keySignature,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2,
                             )
+                            if (pageCount > 1) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.playback_page_indicator,
+                                        pageIndex + 1,
+                                        pageCount,
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    }
-                },
-                actions = {
-                    if (!AppPrefs.isHideSongShareEnabled(context)) {
-                        IconButton(onClick = {
-                            SongShare.share(context, file, loaded.title, fileType)
-                        }) {
-                            Icon(Icons.Default.Download, contentDescription = stringResource(R.string.share_song))
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                         }
-                    }
-                    IconButton(onClick = { showEdit = true }) {
-                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit_song))
-                    }
-                },
-            )
+                    },
+                    actions = {
+                        if (!AppPrefs.isHideSongShareEnabled(context)) {
+                            IconButton(onClick = {
+                                SongShare.share(context, file, loaded.title, fileType)
+                            }) {
+                                Icon(Icons.Default.Download, contentDescription = stringResource(R.string.share_song))
+                            }
+                        }
+                        IconButton(onClick = { showEdit = true }) {
+                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit_song))
+                        }
+                    },
+                )
+                NumaButtons(loaded)
+            }
         },
     ) { padding ->
         PlaybackStage(

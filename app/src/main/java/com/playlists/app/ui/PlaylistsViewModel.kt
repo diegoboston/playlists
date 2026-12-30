@@ -140,7 +140,7 @@ class PlaylistsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteSong(id: Long) = viewModelScope.launch { songRepo.delete(id) }
 
-    fun updateSong(id: Long, title: String, keySignature: String, notes: String) =
+    fun updateSong(id: Long, title: String, keySignature: String, notes: String, programs: List<Int?>) =
         viewModelScope.launch {
             val song = songRepo.getById(id) ?: return@launch
             songRepo.update(
@@ -148,6 +148,9 @@ class PlaylistsViewModel(app: Application) : AndroidViewModel(app) {
                     title = title.trim().ifBlank { song.title },
                     keySignature = keySignature.trim(),
                     notes = notes.trim(),
+                    numaProgram1 = programs[0],
+                    numaProgram2 = programs[1],
+                    numaProgram3 = programs[2],
                 ),
             )
         }

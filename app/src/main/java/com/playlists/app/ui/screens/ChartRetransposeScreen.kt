@@ -81,6 +81,7 @@ fun ChartRetransposeScreen(
                 CircularProgressIndicator()
             }
             is ChartRetransposeUiState.Preview -> ChartKeyPreviewContent(
+                song = current.song,
                 modifier = Modifier.padding(padding),
                 title = stringResource(
                     if (current.lyricsOnly) R.string.song_reformat_prompt else R.string.song_new_key_prompt,

@@ -1,5 +1,7 @@
 package com.playlists.app.ui.screens
 
+import androidx.compose.foundation.layout.Column
+import com.playlists.app.ui.components.NumaButtons
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -95,45 +97,49 @@ fun PlaylistPlaybackScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = indicator,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    }
-                },
-                actions = {
-                    if (!AppPrefs.isHideSongShareEnabled(context)) {
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = indicator,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 2,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                        }
+                    },
+                    actions = {
+                        if (!AppPrefs.isHideSongShareEnabled(context)) {
+                            IconButton(onClick = {
+                                val item = frame
+                                val file = SongStoragePaths.resolve(item.entry.filePath)
+                                val fileType = runCatching { FileType.valueOf(item.entry.fileType) }
+                                    .getOrDefault(FileType.IMAGE)
+                                SongShare.share(context, file, item.entry.title, fileType)
+                            }) {
+                                Icon(
+                                    Icons.Default.Download,
+                                    contentDescription = stringResource(R.string.share_song),
+                                )
+                            }
+                        }
                         IconButton(onClick = {
-                            val item = frame
-                            val file = SongStoragePaths.resolve(item.entry.filePath)
-                            val fileType = runCatching { FileType.valueOf(item.entry.fileType) }
-                                .getOrDefault(FileType.IMAGE)
-                            SongShare.share(context, file, item.entry.title, fileType)
+                            currentIndex = 0
+                            restartTick++
                         }) {
                             Icon(
-                                Icons.Default.Download,
-                                contentDescription = stringResource(R.string.share_song),
+                                Icons.Default.Refresh,
+                                contentDescription = stringResource(R.string.playback_restart),
                             )
                         }
-                    }
-                    IconButton(onClick = {
-                        currentIndex = 0
-                        restartTick++
-                    }) {
-                        Icon(
-                            Icons.Default.Refresh,
-                            contentDescription = stringResource(R.string.playback_restart),
-                        )
-                    }
-                },
-            )
+                    },
+                )
+                val entry = frame.entry
+                NumaButtons(entry.songId, entry.numaProgram1, entry.numaProgram2, entry.numaProgram3)
+            }
         },
     ) { padding ->
         PlaybackStage(
