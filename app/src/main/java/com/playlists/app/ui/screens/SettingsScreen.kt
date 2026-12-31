@@ -716,6 +716,12 @@ private fun AppIconPicker(
             selected = selected == AppIcon.Alt,
             onClick = { onSelect(AppIcon.Alt) },
         )
+        AppIconOption(
+            label = stringResource(R.string.settings_app_icon_miguidi),
+            previewRes = R.drawable.ic_launcher_miguidi,
+            selected = selected == AppIcon.Miguidi,
+            onClick = { onSelect(AppIcon.Miguidi) },
+        )
     }
 }
 

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 enum class AppIcon(val prefValue: String, private val aliasClass: String) {
     Default("default", "ui.MainActivityDefault"),
     Alt("alt", "ui.MainActivityAltIcon"),
+    Miguidi("miguidi", "ui.MainActivityMiguidi"),
     ;
 
     fun componentName(context: Context): ComponentName =

@@ -12,6 +12,7 @@ class AppIconManagerTest {
 
     @Test
     fun fromPrefValue_restoresSavedIcon() {
+        assertEquals(AppIcon.Miguidi, AppIcon.fromPrefValue("miguidi"))
         assertEquals(AppIcon.Alt, AppIcon.fromPrefValue("alt"))
         assertEquals(AppIcon.Default, AppIcon.fromPrefValue("default"))
     }
